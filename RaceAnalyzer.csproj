@@ -2,21 +2,26 @@
 
   <PropertyGroup>
     <IsUraPlugin>true</IsUraPlugin>
+    <DeployUraPluginToLocalAppDataOnBuild>false</DeployUraPluginToLocalAppDataOnBuild>
+    <AssemblyName>MuxueRaceRecorder</AssemblyName>
+    <RootNamespace>MuxueRaceRecorder</RootNamespace>
     <TargetFramework>net10.0</TargetFramework>
+    <!-- 发布包不带本机构建目录的 PDB 路径。 -->
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>2026.10.31</Version>
-    <PluginChangelog>更新 Host SDK 和构建依赖。</PluginChangelog>
+    <Version>2026.12.15</Version>
+    <PluginChangelog>基于 RaceAnalyzer 的分支，扩展育成、竞技场、每日赛和传奇赛记录。</PluginChangelog>
 
     <!-- URA 插件元数据 -->
-    <PluginInternalName>RaceAnalyzer</PluginInternalName>
-    <PluginDisplayName>保存比赛相关数据</PluginDisplayName>
-    <PluginAuthor>离披</PluginAuthor>
-    <PluginDescription>练习赛等</PluginDescription>
-    <PluginRepositoryUrl>https://github.com/URA-Plugins/RaceAnalyzer</PluginRepositoryUrl>
+    <PluginInternalName>$(AssemblyName)</PluginInternalName>
+    <PluginDisplayName>Muxue 比赛记录</PluginDisplayName>
+    <PluginAuthor>离披（原作），Muxue（Fork）</PluginAuthor>
+    <PluginDescription>将比赛记录保存在本地 races/MuxueRaceRecorder 目录，供站外分析。</PluginDescription>
+    <PluginRepositoryUrl>https://github.com/muxueliunian/RaceAnalyzer</PluginRepositoryUrl>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="UmamusumeResponseAnalyzer" Version="*" PrivateAssets="all" />
+    <PackageReference Include="UmamusumeResponseAnalyzer" Version="[2026.11.6]" PrivateAssets="all" />
   </ItemGroup>
 
 </Project>
