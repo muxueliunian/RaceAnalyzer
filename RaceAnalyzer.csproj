@@ -10,7 +10,7 @@
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>2026.12.15</Version>
+    <Version>2026.12.26</Version>
     <PluginChangelog>基于 RaceAnalyzer 的分支，扩展育成、竞技场、每日赛和传奇赛记录。</PluginChangelog>
 
     <!-- URA 插件元数据 -->

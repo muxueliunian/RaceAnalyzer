@@ -81,7 +81,7 @@ internal sealed class RaceExtractor
         if (string.IsNullOrWhiteSpace(scenario))
             return [];
         string key = career ? "race_horse_data" : "race_horse_data_array";
-        return [Record(scenario, course?.Course(), roster?.Horses(key, viewer), career)];
+        return [Record(scenario, Seeded(course?.Course(), replay, course, roster), roster?.Horses(key, viewer), career)];
     }
 
     private static IReadOnlyList<JsonObject> TeamCareer(RaceFields? team, ulong? viewer)
@@ -95,7 +95,7 @@ internal sealed class RaceExtractor
             string? scenario = result.Scenario;
             if (string.IsNullOrWhiteSpace(scenario))
                 continue;
-            var record = Record(scenario, result.Course(), result.Horses("race_horse_data_array", viewer));
+            var record = Record(scenario, Seeded(result.Course(), result, team), result.Horses("race_horse_data_array", viewer));
             if (result.Number("round") is int round)
                 record["round"] = round;
             records.Add(record);
@@ -123,11 +123,20 @@ internal sealed class RaceExtractor
             if (!seen.Add(round))
                 throw new InvalidDataException("竞技场赛果轮次重复。");
             starts.TryGetValue(round, out var start);
-            var record = Record(scenario, start?.Course(), start?.Horses("race_horse_data_array", viewer));
+            var record = Record(scenario, Seeded(start?.Course(), result, start, data), start?.Horses("race_horse_data_array", viewer));
             record["round"] = round;
             records.Add(record);
         }
         return records;
+    }
+
+    // 场况对象必定返回非空；只有找到 random_seed 时才写入该键。
+    private static JsonObject Seeded(JsonObject? course, params RaceFields?[] layers)
+    {
+        course ??= new JsonObject();
+        if (RaceFields.Seed(layers) is { } seed)
+            course["random_seed"] = seed;
+        return course;
     }
 
     private static int Round(RaceFields fields) =>
@@ -159,7 +168,7 @@ internal sealed class RaceExtractor
         {
             if (viewer != null)
             {
-                var fresh = new Entry(now, data.Course(), data.Horses("race_horse_data_array", viewer));
+                var fresh = new Entry(now, Seeded(data.Course(), data), data.Horses("race_horse_data_array", viewer));
                 if (entries.Count >= 32)
                     entries.Remove(entries.MinBy(pair => pair.Value.At).Key);
                 entries[slot] = fresh;
@@ -187,7 +196,7 @@ internal sealed class RaceExtractor
             foreach (var horse in pending.Horses.OfType<JsonObject>())
                 if (horse["is_player"]?.GetValue<bool>() == true)
                     horse["running_style"] = style;
-        return [Record(scenario, pending?.Course, pending?.Horses)];
+        return [Record(scenario, Seeded(pending?.Course, data), pending?.Horses)];
     }
 
     private static JsonObject Record(string scenario, JsonObject? course, JsonArray? horses, bool career = false)

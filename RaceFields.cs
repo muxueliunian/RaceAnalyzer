@@ -17,6 +17,7 @@ internal sealed class RaceFields
         "frame_order", "chara_id", "card_id", "mob_id", "rarity", "talent_level",
         "speed", "stamina", "pow", "guts", "wiz", "motivation", "running_style",
         "popularity", "npc_type", "race_dress_id", "chara_color_type",
+        "team_id", "team_member_id", "team_rank", "single_mode_win_count", "fan_count",
         "proper_distance_short", "proper_distance_mile", "proper_distance_middle", "proper_distance_long",
         "proper_running_style_nige", "proper_running_style_senko", "proper_running_style_sashi",
         "proper_running_style_oikomi", "proper_ground_turf", "proper_ground_dirt"
@@ -100,6 +101,69 @@ internal sealed class RaceFields
     internal string? Scenario =>
         Present("race_scenario", out var raw) ? new MessagePackReader(raw).ReadString() : null;
 
+    // 按 64 位读取。超出 long 的值不写，不能让整场保存失败。
+    internal long? Integer(string key)
+    {
+        if (!Present(key, out var raw))
+            return null;
+        var reader = new MessagePackReader(raw);
+        if (reader.NextMessagePackType != MessagePackType.Integer)
+            return null;
+        try
+        {
+            return reader.ReadInt64();
+        }
+        catch (OverflowException)
+        {
+            return null;
+        }
+    }
+
+    // 依次在回放层、场况层、马表层取 random_seed，都没有则返回 null。
+    internal static long? Seed(params RaceFields?[] layers)
+    {
+        foreach (var layer in layers)
+            if (layer?.Integer("random_seed") is { } seed)
+                return seed;
+        return null;
+    }
+
+    // 只保留整数数组，原样写出。非整数元素写 null 以保持位置；超过上限与 Maps 一样拒绝。
+    internal JsonArray? Integers(string key, int limit)
+    {
+        if (!Present(key, out var raw))
+            return null;
+        var reader = new MessagePackReader(raw);
+        int count = reader.ReadArrayHeader();
+        if (count > limit)
+            throw new InvalidDataException("比赛数据数组超出上限。");
+        var values = new JsonArray();
+        for (int i = 0; i < count; i++)
+        {
+            if (reader.NextMessagePackType == MessagePackType.Integer)
+                values.Add(JsonValue.Create(reader.ReadInt64()));
+            else
+            {
+                reader.Skip();
+                values.Add((JsonNode?)null);
+            }
+        }
+        return values;
+    }
+
+    // 只保留对象中的整数字段，用于 scenario_data_array 这类纯数字的小对象。
+    internal JsonObject Numbers()
+    {
+        var result = new JsonObject();
+        foreach (var (key, raw) in fields)
+        {
+            var reader = new MessagePackReader(raw);
+            if (reader.NextMessagePackType == MessagePackType.Integer)
+                result[key] = reader.ReadInt64();
+        }
+        return result;
+    }
+
     private JsonObject Project(string[] keys)
     {
         var result = new JsonObject();
@@ -137,6 +201,17 @@ internal sealed class RaceFields
                     skills.Add(row);
                 }
                 item["skill_array"] = skills;
+            }
+            if (horse.Integers("popularity_mark_rank_array", 16) is { } marks)
+                item["popularity_mark_rank_array"] = marks;
+            if (horse.Integers("item_id_array", 64) is { } items)
+                item["item_id_array"] = items;
+            if (horse.Present("scenario_data_array", out _))
+            {
+                var scenarios = new JsonArray();
+                foreach (var scenario in horse.Maps("scenario_data_array", 16))
+                    scenarios.Add(scenario.Numbers());
+                item["scenario_data_array"] = scenarios;
             }
             sorted[order - 1] = item;
         }
