@@ -12,10 +12,16 @@ internal sealed class RaceRecorder
     private readonly RaceExtractor extractor = new();
     private readonly string directory = Path.GetFullPath(Path.Combine("races", "MuxueRaceRecorder"));
 
-    internal async ValueTask OnResponseAsync(string endpoint, ReadOnlyMemory<byte> payload, string? viewerId)
+    internal ValueTask OnRoomRaceRequest(ReadOnlyMemory<byte> payload, Guid requestId)
+    {
+        extractor.RoomRaceRequested(payload, requestId);
+        return ValueTask.CompletedTask;
+    }
+
+    internal async ValueTask OnResponseAsync(string endpoint, ReadOnlyMemory<byte> payload, string? viewerId, Guid requestId)
     {
         var now = DateTimeOffset.UtcNow;
-        var records = extractor.Extract(endpoint, payload, viewerId, now);
+        var records = extractor.Extract(endpoint, payload, viewerId, requestId, now);
         if (records.Count == 0)
             return;
 
@@ -34,18 +40,43 @@ internal sealed class RaceRecorder
         }
 
         Directory.CreateDirectory(directory);
-        // 端点来自宿主注册表。文件名仅取模式名，批次随机数不使用账号、房间号或宿主请求 ID。
-        string mode = endpoint[..endpoint.IndexOf('/')];
-        string stamp = now.ToString("yyyyMMdd-HHmmss-fff'Z'", CultureInfo.InvariantCulture);
-        string batch = $"{stamp}_{mode}_{Guid.NewGuid():N}";
+        // 文件名只用本机时间和比赛类型，不使用账号、房间号或宿主请求 ID。
+        string stamp = now.ToLocalTime().ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture);
+        string batch = $"{stamp} {ModeName(endpoint)}";
         for (int index = 0; index < records.Count; index++)
         {
             var record = records[index];
             // 团队育成可在同一轮给出多场，数组序号与 round 分开处理。
-            string part = endpoint == "single_mode_team/team_race_start" ? $"_{index + 1:00}" : "";
-            string suffix = record["round"] is { } round ? $"_R{round.GetValue<int>():00}" : "";
-            await SaveAsync(Path.Combine(directory, batch + part + suffix + ".json"), record).ConfigureAwait(false);
+            string suffix = endpoint == "single_mode_team/team_race_start" ? $" 第{index + 1}场"
+                : record["round"] is { } round ? $" 第{round.GetValue<int>()}场" : "";
+            await SaveAsync(FreePath(batch + suffix), record).ConfigureAwait(false);
         }
+    }
+
+    private static string ModeName(string endpoint) => endpoint switch
+    {
+        "room_match/get_saved_race_result" => "房间赛赛果",
+        "champions/final_race_start" => "冠军赛决赛",
+        _ => endpoint[..endpoint.IndexOf('/')] switch
+        {
+            "team_stadium" => "竞技场",
+            "daily_race" => "每日赛",
+            "daily_legend_race" => "每日传奇赛",
+            "legend_race" => "传奇赛",
+            "practice_race" => "练习赛",
+            "room_match" => "房间赛",
+            "champions" => "冠军赛",
+            _ => "育成"
+        }
+    };
+
+    // 同一秒内的同类比赛加序号，不覆盖已有记录。
+    private string FreePath(string name)
+    {
+        string path = Path.Combine(directory, name + ".json");
+        for (int copy = 2; File.Exists(path); copy++)
+            path = Path.Combine(directory, $"{name} ({copy}).json");
+        return path;
     }
 
     private static async ValueTask SaveAsync(string path, JsonObject record)

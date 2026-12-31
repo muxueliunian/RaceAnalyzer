@@ -10,7 +10,8 @@
    - 默认版用 `%LOCALAPPDATA%\UmamusumeResponseAnalyzer`
    - 便携版用 URA 程序旁的 `.portable`
 2. 把下载的 ZIP 原样放进 `Plugins` 文件夹，重启 URA 并开启监听。
-3. 比赛后，在 `races\MuxueRaceRecorder` 中找到对应的 `.json` 文件。
+3. 比赛后，在 `races\MuxueRaceRecorder` 中找到对应的 `.json` 文件，文件名是比赛时间和类型，例如 `2027-01-01 01-51-39 房间赛.json`。
+   - 房间赛要点进去看比赛才会保存，也可以之后从已保存的赛果里打开回放。
 
 网站的比赛分析功能上线后，直接把 `.json` 文件拖进分析窗口，就能查看比赛过程和技能发动记录。
 

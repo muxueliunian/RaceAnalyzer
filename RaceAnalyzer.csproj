@@ -10,8 +10,8 @@
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>2026.12.26</Version>
-    <PluginChangelog>基于 RaceAnalyzer 的分支，扩展育成、竞技场、每日赛和传奇赛记录。</PluginChangelog>
+    <Version>2027.1.1</Version>
+    <PluginChangelog>支持保存房间赛的已保存赛果，补上房间赛的赛道编号，文件名改为本机时间加比赛类型。</PluginChangelog>
 
     <!-- URA 插件元数据 -->
     <PluginInternalName>$(AssemblyName)</PluginInternalName>

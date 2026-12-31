@@ -9,10 +9,13 @@ internal sealed class RaceExtractor
     // 缓存只含已投影的参赛数据，不持有宿主缓冲区或原始响应。
     private sealed record Entry(DateTimeOffset At, JsonObject Course, JsonArray Horses);
     private readonly Dictionary<(string Mode, ulong Viewer), Entry> entries = [];
+    // 房间号对应的赛道编号，以及最近一次开赛请求。房间号只留在内存里，不写入记录。
+    private readonly Dictionary<int, int> roomCourses = [];
+    private (Guid Request, int Room) roomRace;
     private static readonly TimeSpan EntryLifetime = TimeSpan.FromMinutes(10);
 
     internal IReadOnlyList<JsonObject> Extract(
-        string endpoint, ReadOnlyMemory<byte> payload, string? viewerId, DateTimeOffset now)
+        string endpoint, ReadOnlyMemory<byte> payload, string? viewerId, Guid requestId, DateTimeOffset now)
     {
         int slash = endpoint.IndexOf('/');
         if (slash <= 0)
@@ -37,6 +40,8 @@ internal sealed class RaceExtractor
                     or "single_mode_venus/venus_race_start" or "single_mode_team/team_race_start";
             if (!career && endpoint is not
                 ("team_stadium/start" or "practice_race/race_start" or "room_match/race_start"
+                 or "room_match/get_saved_race_result" or "room_match/enter_waiting_room"
+                 or "room_match/watch_room" or "room_match/polling"
                  or "champions/race_start" or "champions/final_race_start"))
                 return [];
 
@@ -63,8 +68,14 @@ internal sealed class RaceExtractor
                 var room = data.Map("room_info");
                 return Single(room, room, data, viewer);
             }
-            // 房间赛的开赛响应可能只有场况，没有赛道编号。
-            return Single(data, data, data, viewer);
+            if (action == "get_saved_race_result")
+                return Single(data, data, data, viewer, info: data.Map("race_result"));
+            if (action != "race_start")
+            {
+                RememberRoom(data.Map("room_info"));
+                return [];
+            }
+            return Single(data, data, data, viewer, instanceId: RoomCourse(requestId));
         }
         catch (Exception e) when (e is MessagePackSerializationException or EndOfStreamException
             or OverflowException or ArgumentException or InvalidOperationException)
@@ -74,14 +85,44 @@ internal sealed class RaceExtractor
         }
     }
 
+    internal void RoomRaceRequested(ReadOnlyMemory<byte> payload, Guid requestId)
+    {
+        int? room = RaceFields.ReadRequest(payload).Number("room_id");
+        lock (roomCourses)
+            roomRace = (requestId, room.GetValueOrDefault());
+    }
+
+    private void RememberRoom(RaceFields? room)
+    {
+        if (room?.Number("room_id") is not int id || room.Number("race_instance_id") is not (int course and > 0))
+            return;
+        lock (roomCourses)
+        {
+            if (roomCourses.Count >= 256)
+                roomCourses.Clear();
+            roomCourses[id] = course;
+        }
+    }
+
+    private int? RoomCourse(Guid requestId)
+    {
+        lock (roomCourses)
+            return roomRace.Request == requestId && roomCourses.TryGetValue(roomRace.Room, out int course)
+                ? course : null;
+    }
+
+    // 房间赛的赛道编号不在开赛数据里，由 info（已保存赛果的房间信息）或 instanceId 补上。
     private static IReadOnlyList<JsonObject> Single(RaceFields? replay, RaceFields? course,
-        RaceFields? roster, ulong? viewer, bool career = false)
+        RaceFields? roster, ulong? viewer, bool career = false, RaceFields? info = null, int? instanceId = null)
     {
         string? scenario = replay?.Scenario;
         if (string.IsNullOrWhiteSpace(scenario))
             return [];
         string key = career ? "race_horse_data" : "race_horse_data_array";
-        return [Record(scenario, Seeded(course?.Course(), replay, course, roster), roster?.Horses(key, viewer), career)];
+        var conditions = Seeded(course?.Course(), replay, course, roster, info);
+        if ((instanceId ?? info?.Number("race_instance_id")) is int instance)
+            conditions["race_instance_id"] ??= instance;
+        return [Record(scenario, conditions, roster?.Horses(key, viewer), career)];
     }
 
     private static IReadOnlyList<JsonObject> TeamCareer(RaceFields? team, ulong? viewer)

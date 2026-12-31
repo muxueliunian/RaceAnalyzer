@@ -22,12 +22,20 @@ public sealed class Plugin : IPlugin
                 EndpointPattern.Regex(Prefix + "(daily_race|daily_legend_race|legend_race)/(race_entry|reflect_item_effect|race_start)"),
                 EndpointPattern.Exact(Prefix + "practice_race/race_start"),
                 EndpointPattern.Exact(Prefix + "room_match/race_start"),
+                EndpointPattern.Exact(Prefix + "room_match/get_saved_race_result"),
+                EndpointPattern.Regex(Prefix + "room_match/(enter_waiting_room|watch_room|polling)"),
                 EndpointPattern.Exact(Prefix + "champions/race_start"),
                 EndpointPattern.Exact(Prefix + "champions/final_race_start")
             ],
             invocation => recorder.OnResponseAsync(
                 invocation.Endpoint.Path[Prefix.Length..],
                 invocation.Payload,
-                invocation.Headers.ViewerId));
+                invocation.Headers.ViewerId,
+                invocation.Headers.RequestId));
+        // 房间赛的开赛响应不含房间号，只有请求里有。
+        context.Analyzers.Register<ReadOnlyMemory<byte>>(
+            AnalyzerKind.Request,
+            [EndpointPattern.Exact(Prefix + "room_match/race_start")],
+            invocation => recorder.OnRoomRaceRequest(invocation.Payload, invocation.Headers.RequestId));
     }
 }

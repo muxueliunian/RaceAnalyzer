@@ -59,6 +59,12 @@ internal sealed class RaceFields
         return response.Map("data");
     }
 
+    internal static RaceFields ReadRequest(ReadOnlyMemory<byte> payload)
+    {
+        var reader = new MessagePackReader(payload);
+        return new RaceFields(ref reader);
+    }
+
     private bool Present(string key, out ReadOnlyMemory<byte> raw) =>
         fields.TryGetValue(key, out raw) && raw.Span[0] != MessagePackCode.Nil;
 
