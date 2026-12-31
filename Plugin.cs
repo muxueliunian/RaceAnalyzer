@@ -21,7 +21,7 @@ public sealed class Plugin : IPlugin
                 EndpointPattern.Exact(Prefix + "team_stadium/start"),
                 EndpointPattern.Regex(Prefix + "(daily_race|daily_legend_race|legend_race)/(race_entry|reflect_item_effect|race_start)"),
                 EndpointPattern.Regex(Prefix + "practice_race/(race_start|race_replay)"),
-                EndpointPattern.Regex(Prefix + "heroes/(final_get_race_replay|get_past_race_replay)"),
+                EndpointPattern.Regex(Prefix + "heroes/(stage1_start_set|final_get_race_replay|get_past_race_replay)"),
                 EndpointPattern.Exact(Prefix + "room_match/race_start"),
                 EndpointPattern.Exact(Prefix + "room_match/get_saved_race_result"),
                 EndpointPattern.Regex(Prefix + "room_match/(enter_waiting_room|watch_room|polling)"),

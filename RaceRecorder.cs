@@ -60,6 +60,7 @@ internal sealed class RaceRecorder
         "room_match/get_saved_race_result" => "room_match_saved",
         "champions/final_race_start" => "champions_final",
         "practice_race/race_replay" => "practice_race_replay",
+        "heroes/stage1_start_set" => "heroes_stage1",
         "heroes/final_get_race_replay" => "heroes_final_replay",
         "heroes/get_past_race_replay" => "heroes_past_replay",
         _ => endpoint[..endpoint.IndexOf('/')]

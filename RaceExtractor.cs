@@ -40,7 +40,7 @@ internal sealed class RaceExtractor
                     or "single_mode_venus/venus_race_start" or "single_mode_team/team_race_start";
             if (!career && endpoint is not
                 ("team_stadium/start" or "practice_race/race_start" or "practice_race/race_replay"
-                 or "heroes/final_get_race_replay" or "heroes/get_past_race_replay" or "room_match/race_start"
+                 or "heroes/stage1_start_set" or "heroes/final_get_race_replay" or "heroes/get_past_race_replay" or "room_match/race_start"
                  or "room_match/get_saved_race_result" or "room_match/enter_waiting_room"
                  or "room_match/watch_room" or "room_match/polling"
                  or "champions/race_start" or "champions/final_race_start"))
@@ -64,6 +64,8 @@ internal sealed class RaceExtractor
                 var result = data.Map("race_result_info");
                 return Single(result, result, result, viewer);
             }
+            if (action == "stage1_start_set")
+                return HeroesStage1(data.Map("start_set_info"), viewer);
             if (mode == "heroes")
                 return HeroesFinal(data.Map("race_result_info"), viewer);
             if (mode == "champions")
@@ -126,6 +128,27 @@ internal sealed class RaceExtractor
         if ((instanceId ?? info?.Number("race_instance_id")) is int instance)
             conditions["race_instance_id"] ??= instance;
         return [Record(scenario, conditions, roster?.Horses(key, viewer), career)];
+    }
+
+    // LoH 第一阶段一次请求返回整组比赛，场况由各场共用。
+    private static IReadOnlyList<JsonObject> HeroesStage1(RaceFields? set, ulong? viewer)
+    {
+        if (set == null)
+            return [];
+        var info = set.Map("set_info");
+        var records = new List<JsonObject>();
+        foreach (var result in set.Maps("round_result_array", 32))
+        {
+            string? scenario = result.Scenario;
+            if (string.IsNullOrWhiteSpace(scenario))
+                continue;
+            var round = result.Map("round_info");
+            var record = Record(scenario, Seeded(info?.Course(), result), round?.Horses("race_horse_data_array", viewer));
+            if (round?.Number("round") is int number and > 0)
+                record["round"] = number;
+            records.Add(record);
+        }
+        return records;
     }
 
     // LoH 决赛的场况在 set_info，马表每项多包一层，场次是 race_num。

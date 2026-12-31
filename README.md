@@ -1,6 +1,6 @@
 # Muxue 比赛记录
 
-适用于 URA 1.15。每场比赛自动保存为一个 `.json` 文件，支持育成、竞技场、每日赛、传奇赛、练习赛、房间赛和冠军赛，以及 LoH 决赛的录像。
+适用于 URA 1.15。每场比赛自动保存为一个 `.json` 文件，支持育成、竞技场、每日赛、传奇赛、练习赛、房间赛、冠军赛和 LoH 第一阶段，以及 LoH 决赛的录像。
 
 [下载 MuxueRaceRecorder.zip](https://github.com/muxueliunian/RaceAnalyzer/releases/latest/download/MuxueRaceRecorder.zip)
 
