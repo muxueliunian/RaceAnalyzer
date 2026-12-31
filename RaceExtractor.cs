@@ -39,7 +39,8 @@ internal sealed class RaceExtractor
                 || endpoint is "single_mode_arc/arc_race_start" or "single_mode_legend/legend_race_start"
                     or "single_mode_venus/venus_race_start" or "single_mode_team/team_race_start";
             if (!career && endpoint is not
-                ("team_stadium/start" or "practice_race/race_start" or "room_match/race_start"
+                ("team_stadium/start" or "practice_race/race_start" or "practice_race/race_replay"
+                 or "heroes/final_get_race_replay" or "heroes/get_past_race_replay" or "room_match/race_start"
                  or "room_match/get_saved_race_result" or "room_match/enter_waiting_room"
                  or "room_match/watch_room" or "room_match/polling"
                  or "champions/race_start" or "champions/final_race_start"))
@@ -63,6 +64,8 @@ internal sealed class RaceExtractor
                 var result = data.Map("race_result_info");
                 return Single(result, result, result, viewer);
             }
+            if (mode == "heroes")
+                return HeroesFinal(data.Map("race_result_info"), viewer);
             if (mode == "champions")
             {
                 var room = data.Map("room_info");
@@ -123,6 +126,22 @@ internal sealed class RaceExtractor
         if ((instanceId ?? info?.Number("race_instance_id")) is int instance)
             conditions["race_instance_id"] ??= instance;
         return [Record(scenario, conditions, roster?.Horses(key, viewer), career)];
+    }
+
+    // LoH 决赛的场况在 set_info，马表每项多包一层，场次是 race_num。
+    private static IReadOnlyList<JsonObject> HeroesFinal(RaceFields? result, ulong? viewer)
+    {
+        string? scenario = result?.Scenario;
+        if (string.IsNullOrWhiteSpace(scenario))
+            return [];
+        var race = result!.Map("race_info");
+        var horses = race?.Maps("race_horse_info_array", 255)
+            .Select(horse => horse.Map("race_horse_data") ?? throw new InvalidDataException("LoH 参赛马缺少数据。"))
+            .ToArray() ?? [];
+        var record = Record(scenario, Seeded(race?.Map("set_info")?.Course(), result), RaceFields.Horses(horses, viewer));
+        if (race?.Number("race_num") is int round and > 0)
+            record["round"] = round;
+        return [record];
     }
 
     private static IReadOnlyList<JsonObject> TeamCareer(RaceFields? team, ulong? viewer)

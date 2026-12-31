@@ -181,9 +181,10 @@ internal sealed class RaceFields
 
     internal JsonObject Course() => Project(CourseKeys);
 
-    internal JsonArray Horses(string key, ulong? viewer)
+    internal JsonArray Horses(string key, ulong? viewer) => Horses(Maps(key, 255), viewer);
+
+    internal static JsonArray Horses(RaceFields[] horses, ulong? viewer)
     {
-        var horses = Maps(key, 255);
         var sorted = new JsonObject[horses.Length];
         foreach (var horse in horses)
         {

@@ -40,34 +40,29 @@ internal sealed class RaceRecorder
         }
 
         Directory.CreateDirectory(directory);
-        // 文件名只用本机时间和比赛类型，不使用账号、房间号或宿主请求 ID。
+        // 文件名只用本机时间、比赛类型和场地，不使用账号、房间号或宿主请求 ID。
         string stamp = now.ToLocalTime().ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture);
         string batch = $"{stamp} {ModeName(endpoint)}";
         for (int index = 0; index < records.Count; index++)
         {
             var record = records[index];
             // 团队育成可在同一轮给出多场，数组序号与 round 分开处理。
-            string suffix = endpoint == "single_mode_team/team_race_start" ? $" 第{index + 1}场"
-                : record["round"] is { } round ? $" 第{round.GetValue<int>()}场" : "";
+            string suffix = endpoint == "single_mode_team/team_race_start" ? $" {index + 1:00}"
+                : record["round"] is { } round ? $" R{round.GetValue<int>():00}" : "";
+            if (CourseNames.Find(record["course"] as JsonObject) is { } course)
+                suffix += " " + course;
             await SaveAsync(FreePath(batch + suffix), record).ConfigureAwait(false);
         }
     }
 
     private static string ModeName(string endpoint) => endpoint switch
     {
-        "room_match/get_saved_race_result" => "房间赛赛果",
-        "champions/final_race_start" => "冠军赛决赛",
-        _ => endpoint[..endpoint.IndexOf('/')] switch
-        {
-            "team_stadium" => "竞技场",
-            "daily_race" => "每日赛",
-            "daily_legend_race" => "每日传奇赛",
-            "legend_race" => "传奇赛",
-            "practice_race" => "练习赛",
-            "room_match" => "房间赛",
-            "champions" => "冠军赛",
-            _ => "育成"
-        }
+        "room_match/get_saved_race_result" => "room_match_saved",
+        "champions/final_race_start" => "champions_final",
+        "practice_race/race_replay" => "practice_race_replay",
+        "heroes/final_get_race_replay" => "heroes_final_replay",
+        "heroes/get_past_race_replay" => "heroes_past_replay",
+        _ => endpoint[..endpoint.IndexOf('/')]
     };
 
     // 同一秒内的同类比赛加序号，不覆盖已有记录。

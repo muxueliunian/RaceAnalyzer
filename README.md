@@ -1,6 +1,6 @@
 # Muxue 比赛记录
 
-适用于 URA 1.15。每场比赛自动保存为一个 `.json` 文件，支持育成、竞技场、每日赛、传奇赛、练习赛、房间赛和冠军赛。
+适用于 URA 1.15。每场比赛自动保存为一个 `.json` 文件，支持育成、竞技场、每日赛、传奇赛、练习赛、房间赛和冠军赛，以及 LoH 决赛的录像。
 
 [下载 MuxueRaceRecorder.zip](https://github.com/muxueliunian/RaceAnalyzer/releases/latest/download/MuxueRaceRecorder.zip)
 
@@ -10,8 +10,8 @@
    - 默认版用 `%LOCALAPPDATA%\UmamusumeResponseAnalyzer`
    - 便携版用 URA 程序旁的 `.portable`
 2. 把下载的 ZIP 原样放进 `Plugins` 文件夹，重启 URA 并开启监听。
-3. 比赛后，在 `races\MuxueRaceRecorder` 中找到对应的 `.json` 文件，文件名是比赛时间和类型，例如 `2027-01-01 01-51-39 房间赛.json`。
-   - 房间赛要点进去看比赛才会保存，也可以之后从已保存的赛果里打开回放。
+3. 比赛后，在 `races\MuxueRaceRecorder` 中找到对应的 `.json` 文件，文件名是比赛时间、类型和场地，例如 `2027-01-01 01-51-39 room_match 东京芝2400.json`。
+   - 房间赛要点进去看比赛才会保存，也可以之后从已保存的赛果里打开回放。练习赛和 LoH 决赛的录像同样在重播时保存。
 
 网站的比赛分析功能上线后，直接把 `.json` 文件拖进分析窗口，就能查看比赛过程和技能发动记录。
 
