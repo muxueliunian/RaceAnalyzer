@@ -1,3 +1,4 @@
+using Terminal.Gui.App;
 using UmamusumeResponseAnalyzer.Plugin;
 
 namespace MuxueRaceRecorder;
@@ -9,6 +10,7 @@ public sealed class Plugin : IPlugin
 
     public void Initialize(IPluginContext context)
     {
+        recorder.Settings = RecordSettings.Load();
         // URA 将每条规则与完整端点路径匹配，通配符只覆盖单个路径段。
         context.Analyzers.Register<ReadOnlyMemory<byte>>(
             AnalyzerKind.Response,
@@ -38,5 +40,32 @@ public sealed class Plugin : IPlugin
             AnalyzerKind.Request,
             [EndpointPattern.Exact(Prefix + "room_match/race_start")],
             invocation => recorder.OnRoomRaceRequest(invocation.Payload, invocation.Headers.RequestId));
+    }
+
+    public async Task ConfigPromptAsync(IApplication application, CancellationToken cancellationToken = default)
+    {
+        RecordSettings? chosen;
+        if (Environment.CurrentManagedThreadId == application.MainThreadId)
+            chosen = recorder.Settings.Prompt(application, cancellationToken);
+        else
+        {
+            var done = new TaskCompletionSource<RecordSettings?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            application.Invoke(() =>
+            {
+                try
+                {
+                    done.SetResult(recorder.Settings.Prompt(application, cancellationToken));
+                }
+                catch (Exception e)
+                {
+                    done.SetException(e);
+                }
+            });
+            chosen = await done.Task.ConfigureAwait(false);
+        }
+        if (chosen == null)
+            return;
+        chosen.Save();
+        recorder.Settings = chosen;
     }
 }

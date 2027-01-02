@@ -32,6 +32,13 @@ internal sealed class RaceFields
             throw new InvalidDataException("比赛数据字段过多。");
         for (int i = 0; i < count; i++)
         {
+            // 台服会在部分对象最前面多发一个 nil 键，值为 1。非字符串键不是字段，连同值跳过。
+            if (reader.NextMessagePackType != MessagePackType.String)
+            {
+                reader.Skip();
+                reader.Skip();
+                continue;
+            }
             string? key = reader.ReadString();
             // 输入总是连续的 ReadOnlyMemory，ReadRaw 取得的也是单段切片。
             if (key is null || key.Length > 256 || !fields.TryAdd(key, reader.ReadRaw().First))

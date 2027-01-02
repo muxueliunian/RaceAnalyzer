@@ -10,8 +10,8 @@
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <Version>2027.1.1.2</Version>
-    <PluginChangelog>支持保存 LoH 第一阶段的比赛。</PluginChangelog>
+    <Version>2027.1.2</Version>
+    <PluginChangelog>修复部分台服比赛无法保存。可以在设置里选择保存哪些比赛，育成默认不保存。记录按日期分文件夹。</PluginChangelog>
 
     <!-- URA 插件元数据 -->
     <PluginInternalName>$(AssemblyName)</PluginInternalName>

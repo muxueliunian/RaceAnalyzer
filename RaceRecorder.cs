@@ -11,6 +11,13 @@ internal sealed class RaceRecorder
 {
     private readonly RaceExtractor extractor = new();
     private readonly string directory = Path.GetFullPath(Path.Combine("races", "MuxueRaceRecorder"));
+    private volatile RecordSettings settings = new();
+
+    internal RecordSettings Settings
+    {
+        get => settings;
+        set => settings = value;
+    }
 
     internal ValueTask OnRoomRaceRequest(ReadOnlyMemory<byte> payload, Guid requestId)
     {
@@ -20,6 +27,8 @@ internal sealed class RaceRecorder
 
     internal async ValueTask OnResponseAsync(string endpoint, ReadOnlyMemory<byte> payload, string? viewerId, Guid requestId)
     {
+        if (!settings.Saves(endpoint))
+            return;
         var now = DateTimeOffset.UtcNow;
         var records = extractor.Extract(endpoint, payload, viewerId, requestId, now);
         if (records.Count == 0)
@@ -39,9 +48,10 @@ internal sealed class RaceRecorder
             record["horse_count"] = count;
         }
 
-        Directory.CreateDirectory(directory);
-        // 文件名只用本机时间、比赛类型和场地，不使用账号、房间号或宿主请求 ID。
+        // 按本机日期分文件夹。文件名只用本机时间、比赛类型和场地，不使用账号、房间号或宿主请求 ID。
         string stamp = now.ToLocalTime().ToString("yyyy-MM-dd HH-mm-ss", CultureInfo.InvariantCulture);
+        string folder = Path.Combine(directory, stamp[..10]);
+        Directory.CreateDirectory(folder);
         string batch = $"{stamp} {ModeName(endpoint)}";
         for (int index = 0; index < records.Count; index++)
         {
@@ -51,7 +61,7 @@ internal sealed class RaceRecorder
                 : record["round"] is { } round ? $" R{round.GetValue<int>():00}" : "";
             if (CourseNames.Find(record["course"] as JsonObject) is { } course)
                 suffix += " " + course;
-            await SaveAsync(FreePath(batch + suffix), record).ConfigureAwait(false);
+            await SaveAsync(FreePath(folder, batch + suffix), record).ConfigureAwait(false);
         }
     }
 
@@ -67,11 +77,11 @@ internal sealed class RaceRecorder
     };
 
     // 同一秒内的同类比赛加序号，不覆盖已有记录。
-    private string FreePath(string name)
+    private static string FreePath(string folder, string name)
     {
-        string path = Path.Combine(directory, name + ".json");
+        string path = Path.Combine(folder, name + ".json");
         for (int copy = 2; File.Exists(path); copy++)
-            path = Path.Combine(directory, $"{name} ({copy}).json");
+            path = Path.Combine(folder, $"{name} ({copy}).json");
         return path;
     }
 
